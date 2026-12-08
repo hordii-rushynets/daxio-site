@@ -1,0 +1,6 @@
+User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /payment/
+
+Sitemap: https://daxio.taxi/sitemap.xml
