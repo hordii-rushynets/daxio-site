@@ -131,6 +131,29 @@ page('drivers/earnings/', 'Скільки лишається водію такс
      f'Модель зміни таксиста: з 2000 ₴ після комісії 20%, податку 10% з 2027 року, газу і зносу лишається ~{left(20)} ₴, з комісією 5% ~{left(5)} ₴. Станом на {AS_OF}.',
      earn)
 
+# ---------- /press/ ----------
+press = f"""<section><div class="wrap legal">
+<h1>Daxio для медіа</h1>
+<p class="lead">Daxio це сервіс таксі, де ціна відома до замовлення, надбавка в пік не більше {PEAK}%, а водію лишається до 190 ₴ з кожних 200 ₴.</p>
+<p class="label">Факти станом на {AS_OF}.</p>
+<h2>Головне</h2>
+<ul>
+<li>Ціна фіксується в момент замовлення і змінюється лише якщо пасажир змінить маршрут, додасть зупинку або водій чекатиме довше 3 безкоштовних хвилин.</li>
+<li>Надбавка в пік не більше +{PEAK}%, вночі (23:00-6:00) +{NIGHT}%. Приклади цін: <a href="/prices/">Скільки коштує таксі Daxio</a>.</li>
+<li>Оплата карткою, Apple Pay, Google Pay або готівкою. SOS 112 і посилання на поїздку для близьких.</li>
+<li>Водії на своєму авто: комісія 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Оренда електромобілів Daxio з комісією від 1%.</li>
+<li>Розрахунок для водіїв з урахуванням податку з 2027 року: <a href="/drivers/earnings/">Скільки лишається водію з 2000 ₴ за зміну</a>.</li>
+<li>Застосунок зараз у закритому тестуванні на Android та iPhone.</li>
+</ul>
+<h2>Зображення</h2>
+<p><a href="/static/og/daxio-uk.png">Банер 1200x630 (укр.)</a> · <a href="/static/og/daxio-en.png">Banner 1200x630 (EN)</a>. Назву пишемо «Daxio», не «Daxio Taxi».</p>
+<h2>Контакти для медіа</h2>
+<p>Гордій-Юрій Рушинець, засновник. Телефон +380 93 303 16 41. Або <a href="/support/">напишіть нам</a>.</p>
+</div></section>"""
+page('press/', 'Daxio для медіа: факти, цифри, контакти · Daxio', 'Daxio для медіа',
+     f'Daxio для медіа: ціна відома до замовлення, пік не більше +30%, водію до 190 ₴ з 200 ₴. Факти, зображення, контакти. Станом на {AS_OF}.',
+     press)
+
 # ---------- FAQ additions ----------
 faq_p = ROOT / 'faq/index.html'
 f = faq_p.read_text(encoding='utf-8')
@@ -203,8 +226,13 @@ for rel, pairs in LINKS.items():
             t = t.replace(old, new)
     p.write_text(t, encoding='utf-8')
 FOOT_OLD = '<span class="label">Сервіс</span><a href="/drivers/">Стати водієм</a>'
+PRESS_OLD = '<a href="/contacts/">Контакти</a></div>'
+PRESS_NEW = '<a href="/contacts/">Контакти</a><a href="/press/">Для медіа</a></div>'
 FOOT_NEW = FOOT_OLD + '<a href="/prices/">Ціни</a><a href="/drivers/earnings/">Заробіток водія</a>'
 for p in ROOT.glob('**/index.html'):
     t = p.read_text(encoding='utf-8')
     if FOOT_OLD in t and FOOT_NEW not in t:
-        p.write_text(t.replace(FOOT_OLD, FOOT_NEW), encoding='utf-8')
+        t = t.replace(FOOT_OLD, FOOT_NEW)
+    if PRESS_OLD in t and PRESS_NEW not in t:
+        t = t.replace(PRESS_OLD, PRESS_NEW)
+    p.write_text(t, encoding='utf-8')
