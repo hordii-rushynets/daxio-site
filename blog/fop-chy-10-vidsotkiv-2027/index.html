@@ -33,22 +33,22 @@
  </nav></details>
 </div></header>
 <main><section><div class="wrap legal">
-<p class="label"><a href="/blog/">Блог</a> · 9 грудня 2026</p>
+<nav class="crumbs" aria-label="breadcrumb"><a href="/blog/">Блог</a> · 9 грудня 2026</nav>
 <h1>ФОП чи 10% з 2027 року: що вигідніше водію таксі</h1>
 <p class="lead">З 1 січня сервіси таксі самі забиратимуть податок з кожної поїздки. І в чатах водіїв зараз одне питання: відкривати ФОП чи ні?</p>
 <p>Коротка відповідь: якщо ви виїжджаєте 22 зміни на місяць по 2000 ₴, ФОП не потрібен. Без ФОП податок 4 400 ₴ на місяць, з ФОП 4 740 ₴. ФОП починає вигравати лише з виручки близько 52 500 ₴ на місяць.</p>
-<p class="label">Станом на 9 грудня 2026. Мінімальна зарплата і ЄСВ на 2027 рік поки з проєкту бюджету: перерахуємо, щойно його ухвалять. Це пояснення, а не податкова консультація.</p>
+<p class="note">Станом на 9 грудня 2026. Мінімальна зарплата і ЄСВ на 2027 рік поки з проєкту бюджету: перерахуємо, щойно його ухвалять. Це пояснення, а не податкова консультація.</p>
 <h2>Чому так виходить</h2>
 <p>Без ФОП ви платите 10%, і все. Немає виручки, немає податку.</p>
 <p>ФОП 3 групи платить менший відсоток, 5% єдиного податку і 1% військового збору. Але ще щомісяця ЄСВ: за проєктом бюджету 2 100 ₴, навіть якщо ви цілий місяць не виїжджали. Ця фіксована сума й з'їдає всю економію, поки виручка невелика.</p>
 <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Виручка за місяць</th><th>Без ФОП (10%)</th><th>ФОП 3 група</th><th>Дешевше</th></tr></thead><tbody><tr><td>30 000 ₴ (15 змін по 2000 ₴)</td><td>3 000 ₴</td><td>3 900 ₴</td><td>без ФОП</td></tr><tr><td>44 000 ₴ (22 зміни по 2000 ₴)</td><td>4 400 ₴</td><td>4 740 ₴</td><td>без ФОП</td></tr><tr><td>60 000 ₴ (30 змін по 2000 ₴)</td><td>6 000 ₴</td><td>5 700 ₴</td><td>ФОП</td></tr></tbody></table></div>
 <div class="card dark calc" id="calc">
-<h3>Порахуйте свій варіант</h3>
+<h2>Порахуйте свій варіант</h2>
 <div class="row"><label>Змін на місяць<input id="sh" type="number" min="1" max="31" value="22" inputmode="numeric"></label>
 <label>Виручка за зміну, ₴<input id="rev" type="number" min="100" max="20000" step="100" value="2000" inputmode="numeric"></label></div>
 <div class="out"><div>Без ФОП<b id="o1"></b></div><div>ФОП 3 група<b id="o2"></b></div></div>
 <p class="verdict" id="v"></p>
-<p class="label">Податок на місяць. ФОП: 5% + 1% + ЄСВ 2 100 ₴ (проєкт бюджету-2027). Без ФОП: 10%.</p>
+<p class="note">Податок на місяць. ФОП: 5% + 1% + ЄСВ 2 100 ₴ (проєкт бюджету-2027). Без ФОП: 10%.</p>
 <a class="btn" href="/drivers/">Стати водієм Daxio</a>
 </div>
 <script>(()=>{const E=2100.12,$=i=>document.getElementById(i),fmt=x=>Math.round(x).toLocaleString('uk-UA')+' ₴';
@@ -70,10 +70,10 @@ $('v').textContent='Виручка '+fmt(R)+' на місяць: '+(a<=b?'без
 <p>Є ще ФОП 2 групи з фіксованим податком. Чи можна на ньому працювати через конкретний сервіс таксі, краще уточнити в самому сервісі та в податковій до реєстрації.</p>
 <h2>Що важить більше за ФОП</h2>
 <p>Чесно? Комісія і пальне. Податок однаковий у будь-якому сервісі, а от комісія буває від 5 до 25%. На зміні в 2000 ₴ різниця між 20% і 5% це 300 ₴. За місяць це більше, ніж уся суперечка про ФОП.</p>
-<div class="card dark cta"><h3>У Daxio до 190 ₴ з кожних 200 ₴ лишається вам</h3><p>Своє авто: комісія 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Податок для всіх однаковий, різниця тільки тут.</p><a class="btn" href="/drivers/">Стати водієм Daxio</a> <a class="btn ghost" href="/drivers/earnings/">Розрахунок зміни</a></div>
+<div class="card dark cta"><h2>У Daxio до 190 ₴ з кожних 200 ₴ лишається вам</h2><p>Своє авто: комісія 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Податок для всіх однаковий, різниця тільки тут.</p><a class="btn" href="/drivers/">Стати водієм Daxio</a> <a class="btn ghost" href="/drivers/earnings/">Розрахунок зміни</a></div>
 <p>Знаєте колегу, який досі вирішує, чи відкривати ФОП? Надішліть йому цю сторінку.</p><p><button class="btn ghost" type="button" data-share>Надіслати</button> <a class="btn ghost" href="https://www.tiktok.com/@daxio.official">Коротко щодня в TikTok</a></p>
 <h2>Як ми рахували</h2>
-<p class="label">Для обох варіантів податок рахуємо з тієї ж суми, яку заплатили пасажири. ФОП: 5% + 1% від виручки + ЄСВ 2 100 ₴ на місяць (22% від мінімалки 9 546 ₴ за проєктом бюджету). Без ФОП: 10% від виручки. Джерела: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 і п. 292.17 ПКУ</a> · <a href="https://news.dtkt.ua/labor/compensation/112083-minimalna-zarplata-prozitkovii-minimum-jesv-vz-i-limiti-dlia-fop-analiz-projektu-derzbiudzetu-2027">Дебет-Кредит: проєкт Держбюджету-2027</a> · <a href="https://www.rada.gov.ua/news/news_kom/277309.html">Верховна Рада, 08.12.2026</a> · <a href="https://forbes.ua/innovations/borotba-za-vodiiv-u-kievi-tarifi-na-taksi-uklon-zrosli-na-14-seredniy-chek-bolt-na-3-5-shcho-shtovkhae-tsinu-vgoru-01102025-33032">Forbes Україна, 01.10.2025 (комісії до 25%)</a></p>
+<p class="note">Для обох варіантів податок рахуємо з тієї ж суми, яку заплатили пасажири. ФОП: 5% + 1% від виручки + ЄСВ 2 100 ₴ на місяць (22% від мінімалки 9 546 ₴ за проєктом бюджету). Без ФОП: 10% від виручки. Джерела: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 і п. 292.17 ПКУ</a> · <a href="https://news.dtkt.ua/labor/compensation/112083-minimalna-zarplata-prozitkovii-minimum-jesv-vz-i-limiti-dlia-fop-analiz-projektu-derzbiudzetu-2027">Дебет-Кредит: проєкт Держбюджету-2027</a> · <a href="https://www.rada.gov.ua/news/news_kom/277309.html">Верховна Рада, 08.12.2026</a> · <a href="https://forbes.ua/innovations/borotba-za-vodiiv-u-kievi-tarifi-na-taksi-uklon-zrosli-na-14-seredniy-chek-bolt-na-3-5-shcho-shtovkhae-tsinu-vgoru-01102025-33032">Forbes Україна, 01.10.2025 (комісії до 25%)</a></p>
 <p><a class="btn ghost" href="/blog/">Усі статті</a></p>
 </div></section>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "ФОП чи 10% з 2027 року: що вигідніше водію таксі", "description": "Податок водія таксі з 2027 року: без ФОП 10% з усієї суми, ФОП 3 групи 5% + 1% + ЄСВ. ФОП вигідніший лише від ~52 500 ₴ виручки на місяць. Калькулятор. Станом на 9 грудня 2026.", "datePublished": "2026-12-09", "dateModified": "2026-12-09", "inLanguage": "uk", "mainEntityOfPage": "https://daxio.taxi/blog/fop-chy-10-vidsotkiv-2027/", "author": {"@type": "Organization", "name": "Daxio", "url": "https://daxio.taxi/"}, "publisher": {"@type": "Organization", "name": "Daxio", "url": "https://daxio.taxi/"}}</script>

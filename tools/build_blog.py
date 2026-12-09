@@ -29,8 +29,8 @@ def cta(title, text, main, soft=None):
     btns = f'<a class="btn" href="{href}">{label}</a>'
     if soft:
         btns += f' <a class="btn ghost" href="{soft[0]}">{soft[1]}</a>'
-    note = f'<p class="label">{note}</p>' if note else ''
-    return f'<div class="card dark cta"><h3>{title}</h3><p>{text}</p>{btns}{note}</div>'
+    note = f'<p class="note">{note}</p>' if note else ''
+    return f'<div class="card dark cta"><h2>{title}</h2><p>{text}</p>{btns}{note}</div>'
 
 
 def share(text):
@@ -44,7 +44,7 @@ def post(slug, title, desc, date_iso, date_uk, summary, body):
           'datePublished': date_iso, 'dateModified': date_iso, 'inLanguage': 'uk', 'mainEntityOfPage': url,
           'author': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'},
           'publisher': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'}}
-    html = (f'<section><div class="wrap legal">\n<p class="label"><a href="/blog/">Блог</a> · {date_uk}</p>\n'
+    html = (f'<section><div class="wrap legal">\n<nav class="crumbs" aria-label="breadcrumb"><a href="/blog/">Блог</a> · {date_uk}</nav>\n'
             f'<h1>{title}</h1>\n{body}\n<p><a class="btn ghost" href="/blog/">Усі статті</a></p>\n</div></section>\n'
             f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n{SHARE_JS}')
     page(f'blog/{slug}/', f'{title} · Daxio', title, desc, html)
@@ -58,12 +58,12 @@ snow_rows = [['Звичайний день, ~14 хв', f'{N} ₴', f'{NP} ₴'],
 tariff_js = json.dumps({c: list(v) for c, v in TARIFF.items()}, ensure_ascii=False)
 opts = ''.join(f'<option>{c}</option>' for c in TARIFF)
 ride_calc = f'''<div class="card dark calc" id="calc">
-<h3>Порахуйте свою поїздку</h3>
+<h2>Порахуйте свою поїздку</h2>
 <div class="row"><label>Кілометрів<input id="km" type="number" min="1" max="100" value="5" inputmode="decimal"></label>
 <label>Хвилин у дорозі<input id="min" type="number" min="1" max="240" value="25" inputmode="numeric"></label>
 <label>Клас<select id="cls">{opts}</select></label></div>
 <div class="out"><div>Звичайно<b id="o1">{S} ₴</b></div><div>У пік, не більше<b id="o2">{SP} ₴</b></div><div>Вночі<b id="o3"></b></div></div>
-<p class="label">За формулою застосунку, тарифи станом на 8 грудня 2026. Точну суму застосунок показує до замовлення.</p>
+<p class="note">За формулою застосунку, тарифи станом на 8 грудня 2026. Точну суму застосунок показує до замовлення.</p>
 <a class="btn" href="{APP_CTA[0]}">{APP_CTA[1]}</a>
 </div>
 <script>(()=>{{const T={tariff_js},L={LONG_KM},D={LONG_PCT}/100,$=i=>document.getElementById(i);
@@ -98,7 +98,7 @@ snow = f'''<p class="lead">Восьма ранку, сніг іде з ночі.
 {cta('Daxio скоро у вашому телефоні', f'Ціна до замовлення, пік не більше +{PEAK}%, оплата карткою або готівкою.', APP_CTA, ('/prices/', 'Усі приклади цін'))}
 {share('Сніг цієї зими ще буде не раз. Надішліть цю сторінку тому, хто сьогодні ввечері їде додому.')}
 <h2>Як ми рахували</h2>
-<p class="label">Формула застосунку: подача {TARIFF['Стандарт'][0]} ₴ + {str(TARIFF['Стандарт'][1]).replace('.', ',')} ₴ за км + {str(TARIFF['Стандарт'][2]).replace('.', ',')} ₴ за хвилину в дорозі. Для снігопаду взяли 25 хвилин на 5 км замість 14. Реальний час залежить від заторів. Тарифи станом на 8 грудня 2026. Чому взагалі буває пік: <a href="/prices/peak/">Чому таксі дорожчає в пік і на скільки</a>.</p>'''
+<p class="note">Формула застосунку: подача {TARIFF['Стандарт'][0]} ₴ + {str(TARIFF['Стандарт'][1]).replace('.', ',')} ₴ за км + {str(TARIFF['Стандарт'][2]).replace('.', ',')} ₴ за хвилину в дорозі. Для снігопаду взяли 25 хвилин на 5 км замість 14. Реальний час залежить від заторів. Тарифи станом на 8 грудня 2026. Чому взагалі буває пік: <a href="/prices/peak/">Чому таксі дорожчає в пік і на скільки</a>.</p>'''
 post('taksi-v-snihopad', 'Таксі в снігопад: чому дорожче, чому довше чекати і як доїхати без нервів',
      f'Чому таксі в снігопад дорожчає і довше їде. Приклад Daxio: 5 км {N} ₴ звичайно, ~{S} ₴ у снігопад, у пік не більше {SP} ₴. Калькулятор поїздки і 7 порад.',
      '2026-12-09', '9 грудня 2026',
@@ -114,12 +114,12 @@ BREAK = round(ESV / 0.04, -2)  # 10% = 6% + ESV
 fop_rows = [[f'{g(r)} ₴ ({shifts(n)} по 2000 ₴)', f'{g(no_fop(r))} ₴', f'{g(fop3(r))} ₴',
              'без ФОП' if no_fop(r) < fop3(r) else 'ФОП'] for r, n in [(30000, 15), (44000, 22), (60000, 30)]]
 tax_calc = f'''<div class="card dark calc" id="calc">
-<h3>Порахуйте свій варіант</h3>
+<h2>Порахуйте свій варіант</h2>
 <div class="row"><label>Змін на місяць<input id="sh" type="number" min="1" max="31" value="22" inputmode="numeric"></label>
 <label>Виручка за зміну, ₴<input id="rev" type="number" min="100" max="20000" step="100" value="2000" inputmode="numeric"></label></div>
 <div class="out"><div>Без ФОП<b id="o1"></b></div><div>ФОП 3 група<b id="o2"></b></div></div>
 <p class="verdict" id="v"></p>
-<p class="label">Податок на місяць. ФОП: 5% + 1% + ЄСВ {g(ESV)} ₴ (проєкт бюджету-2027). Без ФОП: 10%.</p>
+<p class="note">Податок на місяць. ФОП: 5% + 1% + ЄСВ {g(ESV)} ₴ (проєкт бюджету-2027). Без ФОП: 10%.</p>
 <a class="btn" href="{DRIVER_CTA[0]}">{DRIVER_CTA[1]}</a>
 </div>
 <script>(()=>{{const E={ESV},$=i=>document.getElementById(i),fmt=x=>Math.round(x).toLocaleString('uk-UA')+' ₴';
@@ -129,7 +129,7 @@ $('v').textContent='Виручка '+fmt(R)+' на місяць: '+(a<=b?'без
 ['sh','rev'].forEach(i=>$(i).addEventListener('input',r));r()}})()</script>'''
 fop = f'''<p class="lead">З 1 січня сервіси таксі самі забиратимуть податок з кожної поїздки. І в чатах водіїв зараз одне питання: відкривати ФОП чи ні?</p>
 <p>Коротка відповідь: якщо ви виїжджаєте 22 зміни на місяць по 2000 ₴, ФОП не потрібен. Без ФОП податок {g(no_fop(44000))} ₴ на місяць, з ФОП {g(fop3(44000))} ₴. ФОП починає вигравати лише з виручки близько {g(BREAK)} ₴ на місяць.</p>
-<p class="label">Станом на 9 грудня 2026. Мінімальна зарплата і ЄСВ на 2027 рік поки з проєкту бюджету: перерахуємо, щойно його ухвалять. Це пояснення, а не податкова консультація.</p>
+<p class="note">Станом на 9 грудня 2026. Мінімальна зарплата і ЄСВ на 2027 рік поки з проєкту бюджету: перерахуємо, щойно його ухвалять. Це пояснення, а не податкова консультація.</p>
 <h2>Чому так виходить</h2>
 <p>Без ФОП ви платите 10%, і все. Немає виручки, немає податку.</p>
 <p>ФОП 3 групи платить менший відсоток, 5% єдиного податку і 1% військового збору. Але ще щомісяця ЄСВ: за проєктом бюджету {g(ESV)} ₴, навіть якщо ви цілий місяць не виїжджали. Ця фіксована сума й з'їдає всю економію, поки виручка невелика.</p>
@@ -152,7 +152,7 @@ fop = f'''<p class="lead">З 1 січня сервіси таксі самі з�
 {cta('У Daxio до 190 ₴ з кожних 200 ₴ лишається вам', 'Своє авто: комісія 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Податок для всіх однаковий, різниця тільки тут.', DRIVER_CTA, ('/drivers/earnings/', 'Розрахунок зміни'))}
 {share('Знаєте колегу, який досі вирішує, чи відкривати ФОП? Надішліть йому цю сторінку.')}
 <h2>Як ми рахували</h2>
-<p class="label">Для обох варіантів податок рахуємо з тієї ж суми, яку заплатили пасажири. ФОП: 5% + 1% від виручки + ЄСВ {g(ESV)} ₴ на місяць (22% від мінімалки {g(MIN_WAGE)} ₴ за проєктом бюджету). Без ФОП: 10% від виручки. Джерела: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 і п. 292.17 ПКУ</a> · <a href="https://news.dtkt.ua/labor/compensation/112083-minimalna-zarplata-prozitkovii-minimum-jesv-vz-i-limiti-dlia-fop-analiz-projektu-derzbiudzetu-2027">Дебет-Кредит: проєкт Держбюджету-2027</a> · <a href="https://www.rada.gov.ua/news/news_kom/277309.html">Верховна Рада, 08.12.2026</a> · <a href="https://forbes.ua/innovations/borotba-za-vodiiv-u-kievi-tarifi-na-taksi-uklon-zrosli-na-14-seredniy-chek-bolt-na-3-5-shcho-shtovkhae-tsinu-vgoru-01102025-33032">Forbes Україна, 01.10.2025 (комісії до 25%)</a></p>'''
+<p class="note">Для обох варіантів податок рахуємо з тієї ж суми, яку заплатили пасажири. ФОП: 5% + 1% від виручки + ЄСВ {g(ESV)} ₴ на місяць (22% від мінімалки {g(MIN_WAGE)} ₴ за проєктом бюджету). Без ФОП: 10% від виручки. Джерела: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 і п. 292.17 ПКУ</a> · <a href="https://news.dtkt.ua/labor/compensation/112083-minimalna-zarplata-prozitkovii-minimum-jesv-vz-i-limiti-dlia-fop-analiz-projektu-derzbiudzetu-2027">Дебет-Кредит: проєкт Держбюджету-2027</a> · <a href="https://www.rada.gov.ua/news/news_kom/277309.html">Верховна Рада, 08.12.2026</a> · <a href="https://forbes.ua/innovations/borotba-za-vodiiv-u-kievi-tarifi-na-taksi-uklon-zrosli-na-14-seredniy-chek-bolt-na-3-5-shcho-shtovkhae-tsinu-vgoru-01102025-33032">Forbes Україна, 01.10.2025 (комісії до 25%)</a></p>'''
 post('fop-chy-10-vidsotkiv-2027', 'ФОП чи 10% з 2027 року: що вигідніше водію таксі',
      f'Податок водія таксі з 2027 року: без ФОП 10% з усієї суми, ФОП 3 групи 5% + 1% + ЄСВ. ФОП вигідніший лише від ~{g(BREAK)} ₴ виручки на місяць. Калькулятор. Станом на 9 грудня 2026.',
      '2026-12-09', '9 грудня 2026',
