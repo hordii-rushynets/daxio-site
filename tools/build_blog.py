@@ -5,10 +5,10 @@ Run: python3 tools/build_blog.py && python3 tools/seo_patch.py
 Writing rules: ~/claude-memory/projects/daxio-taxi/marketing/Blog rules.md
 Text rule: no long dashes, no «», no city or country names, no competitor names.
 """
-import json, pathlib, sys
+import datetime, json, os, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from build_fact_pages import ROOT, PEAK, NIGHT, TARIFF, LONG_KM, LONG_PCT, page, fare, table  # noqa: E402
+from build_fact_pages import ROOT, PEAK, NIGHT, TARIFF, LONG_KM, LONG_PCT, TRIPS, left, page, fare, table, uah  # noqa: E402
 
 # ---- the one switch: after the store release put the store links here and rebuild ----
 # App Store: add campaign tokens (?pt=...&ct=blog-<slug>), Google Play: &referrer=utm_source%3Dblog
@@ -17,7 +17,8 @@ APP_CTA = ('/#download', 'Отримати доступ до застосунк�
 DRIVER_CTA = ('/drivers/', 'Стати водієм Daxio', '')
 TIKTOK = 'https://www.tiktok.com/@daxio.official'
 
-POSTS = []  # (slug, title, date_iso, date_uk, summary)
+POSTS = []  # dicts, see post()
+TODAY = os.environ.get('BLOG_TODAY') or datetime.date.today().isoformat()  # BLOG_TODAY=2026-12-31 previews scheduled posts
 
 SHARE_JS = '''<script>document.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',async()=>{
 const d={title:document.title,url:location.href};
@@ -38,17 +39,61 @@ def share(text):
             f'<a class="btn ghost" href="{TIKTOK}">Коротко щодня в TikTok</a></p>')
 
 
-def post(slug, title, desc, date_iso, date_uk, summary, body):
+def _plain(x):
+    return re.sub(r'<[^>]+>', '', x)
+
+
+def post(slug, title, desc, date_iso, date_uk, summary, body, faq=(), related=(), crumb=None):
+    """Register a post. It is rendered at the end (needs prev/next) and only once date_iso <= today."""
+    POSTS.append(dict(slug=slug, title=title, desc=desc, date_iso=date_iso, date_uk=date_uk, summary=summary,
+                      body=body, faq=faq, related=related, crumb=crumb or title))
+
+
+def render(i, pub):
+    p = pub[i]
+    slug, title = p['slug'], p['title']
     url = f'https://daxio.taxi/blog/{slug}/'
-    ld = {'@context': 'https://schema.org', '@type': 'BlogPosting', 'headline': title, 'description': desc,
-          'datePublished': date_iso, 'dateModified': date_iso, 'inLanguage': 'uk', 'mainEntityOfPage': url,
-          'author': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'},
-          'publisher': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'}}
-    html = (f'<section><div class="wrap legal">\n<nav class="crumbs" aria-label="breadcrumb"><a href="/blog/">Блог</a> · {date_uk}</nav>\n'
-            f'<h1>{title}</h1>\n{body}\n<p><a class="btn ghost" href="/blog/">Усі статті</a></p>\n</div></section>\n'
-            f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n{SHARE_JS}')
-    page(f'blog/{slug}/', f'{title} · Daxio', title, desc, html)
-    POSTS.append((slug, title, date_iso, date_uk, summary))
+    body, toc, n = p['body'], [], 0
+
+    def anchor(m):
+        nonlocal n
+        n += 1
+        toc.append((f'z{n}', m.group(1)))
+        return f'<h2 id="z{n}">{m.group(1)}</h2>'
+    body = re.sub(r'(?m)^<h2>(.*?)</h2>', anchor, body)
+    toc_html = ('<nav class="card toc" aria-label="Зміст"><b>Зміст</b><ol>' +
+                ''.join(f'<li><a href="#{a}">{t}</a></li>' for a, t in toc + ([('faq', 'Часті питання')] if p['faq'] else [])) +
+                '</ol></nav>') if len(toc) >= 3 else ''
+    faq_html = ''
+    lds = [{'@context': 'https://schema.org', '@type': 'BlogPosting', 'headline': title, 'description': p['desc'],
+            'datePublished': p['date_iso'], 'dateModified': p['date_iso'], 'inLanguage': 'uk', 'mainEntityOfPage': url,
+            'image': 'https://daxio.taxi/static/og/daxio-uk.png',
+            'author': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'},
+            'publisher': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'}},
+           {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
+               {'@type': 'ListItem', 'position': 1, 'name': 'Головна', 'item': 'https://daxio.taxi/'},
+               {'@type': 'ListItem', 'position': 2, 'name': 'Блог', 'item': 'https://daxio.taxi/blog/'},
+               {'@type': 'ListItem', 'position': 3, 'name': p['crumb'], 'item': url}]}]
+    if p['faq']:
+        faq_html = ('<h2 id="faq">Часті питання</h2>\n' +
+                    ''.join(f'<details class="q"><summary>{q}</summary><div class="a">{a}</div></details>' for q, a in p['faq']))
+        lds.append({'@context': 'https://schema.org', '@type': 'FAQPage', 'mainEntity': [
+            {'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': _plain(a)}} for q, a in p['faq']]})
+    live = {f"/blog/{x['slug']}/" for x in pub}
+    rel = [(h, t) for h, t in p['related'] if not h.startswith('/blog/') or h in live]
+    rel_html = ('<h2>Читайте також</h2><ul>' + ''.join(f'<li><a href="{h}">{t}</a></li>' for h, t in rel) + '</ul>') if rel else ''
+    nav = []
+    if i > 0:
+        nav.append(f'<a class="btn ghost" href="/blog/{pub[i - 1]["slug"]}/" rel="prev">← {pub[i - 1]["crumb"]}</a>')
+    nav.append('<a class="btn ghost" href="/blog/">Усі статті</a>')
+    if i + 1 < len(pub):
+        nav.append(f'<a class="btn ghost" href="/blog/{pub[i + 1]["slug"]}/" rel="next">{pub[i + 1]["crumb"]} →</a>')
+    html = (f'<section><div class="wrap legal">\n<nav class="crumbs" aria-label="breadcrumb"><a href="/">Головна</a> › '
+            f'<a href="/blog/">Блог</a> › {p["crumb"]}</nav>\n<h1>{title}</h1>\n'
+            f'<p class="note">Daxio · <time datetime="{p["date_iso"]}">{p["date_uk"]}</time></p>\n'
+            f'{toc_html}\n{body}\n{faq_html}\n{rel_html}\n<p class="pnav">{" ".join(nav)}</p>\n</div></section>\n' +
+            ''.join(f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n' for ld in lds) + SHARE_JS)
+    page(f'blog/{slug}/', f'{title} · Daxio', title, p['desc'], html)
 
 
 # ---------- passengers: snow ----------
@@ -102,7 +147,13 @@ snow = f'''<p class="lead">Восьма ранку, сніг іде з ночі.
 post('taksi-v-snihopad', 'Таксі в снігопад: чому дорожче, чому довше чекати і як доїхати без нервів',
      f'Чому таксі в снігопад дорожчає і довше їде. Приклад Daxio: 5 км {N} ₴ звичайно, ~{S} ₴ у снігопад, у пік не більше {SP} ₴. Калькулятор поїздки і 7 порад.',
      '2026-12-09', '9 грудня 2026',
-     'Звідки береться різниця в ціні, калькулятор вашої поїздки і 7 порад, як доїхати без нервів.', snow)
+     'Звідки береться різниця в ціні, калькулятор вашої поїздки і 7 порад, як доїхати без нервів.', snow,
+     faq=[('Чому таксі в снігопад дорожче?', f'Через дві речі: поїздка триває довше, а хвилини входять у ціну, і з\'являється надбавка в пік, бо замовлень більше, ніж вільних машин. У Daxio надбавка не більше +{PEAK}%.'),
+          ('Чи зміниться ціна, якщо в дорозі почнеться затор?', 'Ні. Ціна фіксується в момент замовлення і в дорозі не зростає.'),
+          ('Скільки чекати таксі в снігопад?', 'Закладайте на 10-15 хвилин більше, ніж зазвичай, а вранці й увечері буднього дня ще трохи.')],
+     related=[('/prices/', 'Скільки коштує таксі Daxio: приклади цін'), ('/prices/peak/', 'Чому таксі дорожчає в пік і на скільки'),
+              ('/blog/skilky-koshtuye-1-km-taksi/', 'Скільки коштує 1 км таксі')],
+     crumb='Таксі в снігопад')
 
 # ---------- drivers: FOP or 10% ----------
 MIN_WAGE, ESV = 9546, 2100.12  # draft budget 2027 (bill 16000), not adopted as of 09.12.2026
@@ -156,14 +207,160 @@ fop = f'''<p class="lead">З 1 січня сервіси таксі самі з�
 post('fop-chy-10-vidsotkiv-2027', 'ФОП чи 10% з 2027 року: що вигідніше водію таксі',
      f'Податок водія таксі з 2027 року: без ФОП 10% з усієї суми, ФОП 3 групи 5% + 1% + ЄСВ. ФОП вигідніший лише від ~{g(BREAK)} ₴ виручки на місяць. Калькулятор. Станом на 9 грудня 2026.',
      '2026-12-09', '9 грудня 2026',
-     f'Коротка відповідь, таблиця і калькулятор: з якої виручки ФОП стає вигіднішим (~{g(BREAK)} ₴ на місяць).', fop)
+     f'Коротка відповідь, таблиця і калькулятор: з якої виручки ФОП стає вигіднішим (~{g(BREAK)} ₴ на місяць).', fop,
+     faq=[('З якої виручки ФОП вигідніший за 10%?', f'Приблизно з {g(BREAK)} ₴ виручки на місяць. Нижче цієї суми без ФОП платити менше, бо ФОП щомісяця сплачує ЄСВ навіть без поїздок.'),
+          ('Чи треба подавати декларацію, якщо працюю без ФОП?', 'Ні. Сервіс сам утримує 10% і сплачує податок.'),
+          ('З якої суми рахують 10%?', 'З усієї суми, яку заплатив пасажир, разом з комісією сервісу, а не з того, що дійшло водію.')],
+     related=[('/drivers/tax-2027/', 'Податок для водіїв таксі з 2027 року'), ('/drivers/earnings/', 'Скільки лишається водію з 2000 ₴ за зміну'),
+              ('/blog/yak-pochaty-pratsyuvaty-v-taksi/', 'Як почати працювати в таксі')],
+     crumb='ФОП чи 10% з 2027 року')
+
+
+# ---------- passengers: price of 1 km (scheduled 23.12.2026) ----------
+SK, CK = TARIFF['Стандарт'][1], TARIFF['Комфорт'][1]
+def per_km(c, km, m): return uah(round(fare(c, km, m) / km, 1))
+s5, s2 = fare('Стандарт', 5, 14), fare('Стандарт', 2, 7)
+km_rows = [[f'{km} км, ~{m} хв', f'{fare("Стандарт", km, m)} ₴', f'{per_km("Стандарт", km, m)} ₴',
+            f'{fare("Комфорт", km, m)} ₴', f'{per_km("Комфорт", km, m)} ₴'] for km, m in [(2, 7)] + TRIPS]
+km_calc = f"""<div class="card dark calc" id="calc">
+<h2>Порахуйте свою поїздку</h2>
+<div class="row"><label>Кілометрів<input id="km" type="number" min="1" max="100" value="5" inputmode="decimal"></label>
+<label>Хвилин у дорозі<input id="min" type="number" min="1" max="240" value="14" inputmode="numeric"></label>
+<label>Клас<select id="cls">{opts}</select></label></div>
+<div class="out"><div>Поїздка<b id="o1"></b></div><div>Виходить за 1 км<b id="o2"></b></div><div>У пік, не більше<b id="o3"></b></div></div>
+<p class="note">За формулою застосунку, тарифи станом на 8 грудня 2026. Точну суму застосунок показує до замовлення.</p>
+<a class="btn" href="{APP_CTA[0]}">{APP_CTA[1]}</a>
+</div>
+<script>(()=>{{const T={tariff_js},L={LONG_KM},D={LONG_PCT}/100,$=i=>document.getElementById(i);
+const f=(c,km,m,k)=>{{const[b,pk,pm,mf]=T[c],far=Math.max(0,km-L),raw=b+pk*(km-far)+pk*(1-D)*far+pm*m;return Math.floor(Math.max(mf,raw)*k+.5)}};
+const r=()=>{{const km=+$('km').value||0,m=+$('min').value||0,c=$('cls').value,p=f(c,km,m,1);
+$('o1').textContent=p+' ₴';$('o2').textContent=km?(p/km).toFixed(1).replace('.',',')+' ₴':'';$('o3').textContent=f(c,km,m,1+{PEAK}/100)+' ₴'}};
+['km','min','cls'].forEach(i=>$(i).addEventListener('input',r));r()}})()</script>"""
+km_tariffs = ''.join(f'<li><b>{c}:</b> подача {uah(b)} ₴ + {uah(k)} ₴ за км + {uah(mn)} ₴ за хвилину в дорозі, але не менше {uah(mf)} ₴ за поїздку.</li>'
+                     for c, (b, k, mn, mf) in TARIFF.items())
+km = f"""<p class="lead">Бачите в застосунку {s5} ₴ за 5 км і рахуєте в голові: це ж майже {round(s5 / 5)} ₴ за кілометр?</p>
+<p>Ні. Кілометр у Daxio коштує {uah(SK)} ₴ у класі Стандарт і {uah(CK)} ₴ у Комфорті. Решта суми це подача і хвилини в дорозі, тому на короткій поїздці кілометр виходить дорожче, а на довгій дешевше.</p>
+<p class="note">Тарифи станом на 8 грудня 2026, вдень, без опцій і промокодів.</p>
+<h2>Кілометр і ціна за кілометр поїздки</h2>
+<p>Ціна поїздки складається з трьох частин:</p>
+<ul>{km_tariffs}</ul>
+<p>Подачу ви платите один раз, хоч їдете 2 км, хоч 20. Тому, якщо поділити суму поїздки на кілометри, виходить зовсім різна ціна за кілометр:</p>
+{table(['Поїздка', 'Стандарт', 'за 1 км', 'Комфорт', 'за 1 км'], km_rows)}
+{cta('Ціну видно до замовлення', f'У застосунку Daxio ви бачите суму ще до того, як натиснете кнопку. Пік не більше +{PEAK}%.', APP_CTA, ('/prices/', 'Усі приклади цін'))}
+<h2>Чому короткий кілометр дорожчий</h2>
+<p>2 км за 7 хвилин коштують {s2} ₴, тобто {per_km('Стандарт', 2, 7)} ₴ за кілометр. Подача {uah(TARIFF['Стандарт'][0])} ₴ ділиться лише на два кілометри.</p>
+<p>А ще є мінімальна поїздка: {uah(TARIFF['Стандарт'][3])} ₴ у Стандарті. Дешевше за неї поїздка не буває, навіть якщо їхати один квартал.</p>
+<h2>Довга поїздка: після {LONG_KM} км кілометр дешевший</h2>
+<p>Кожен кілометр після {LONG_KM}-го на {LONG_PCT}% дешевший: {uah(round(SK * (1 - LONG_PCT / 100), 2))} ₴ замість {uah(SK)} ₴ у Стандарті і {uah(round(CK * (1 - LONG_PCT / 100), 2))} ₴ замість {uah(CK)} ₴ у Комфорті. Тому 30 км коштують не втричі більше за 10 км, а помітно менше.</p>
+{km_calc}
+<h2>Що може додати до ціни</h2>
+<ul>
+<li>Пік: коли вільних машин поруч мало, ціна зростає, але не більше ніж на {PEAK}%. Чому так: <a href="/prices/peak/">Чому таксі дорожчає в пік</a>.</li>
+<li>Ніч, з 23:00 до 6:00: +{NIGHT}%. Пік і ніч разом не більше +43%.</li>
+<li>Очікування: перші 3 хвилини безкоштовно, далі 3 ₴ за кожну розпочату хвилину, не більше 60 ₴.</li>
+<li>Додаткова зупинка 20 ₴, опції: дитяче крісло 50 ₴, тварина 40 ₴, великий багаж 30 ₴.</li>
+</ul>
+<p>Якщо найближча вільна машина далі ніж за 3 км, додається 5 ₴ за кожен зайвий кілометр, але не більше 40 ₴. Це вже є в сумі, яку ви бачите до замовлення.</p>
+<h2>Як заплатити менше за кілометр</h2>
+<ul>
+<li>Їдьте компанією. Ціна за машину, а не за людину, тож на трьох кілометр утричі дешевший.</li>
+<li>Якщо ціна зараз з піком, зачекайте 10-15 хвилин. Пік часто спадає так само швидко, як почався.</li>
+<li>Стандарт замість Комфорту: різниця {uah(CK - SK)} ₴ на кожному кілометрі.</li>
+<li>Замовляйте, поки ще вдома, і виходьте, коли машина під'їжджає: так очікування лишиться безкоштовним.</li>
+</ul>
+{cta('Daxio скоро у вашому телефоні', f'Кілометр {uah(SK)} ₴, ціна до замовлення, пік не більше +{PEAK}%.', APP_CTA, ('/blog/taksi-v-snihopad/', 'Таксі в снігопад'))}
+{share('Хтось із друзів знову сперечається, скільки має коштувати таксі? Надішліть йому цю сторінку.')}
+<h2>Як ми рахували</h2>
+<p class="note">Формула застосунку: подача + кілометри + хвилини в дорозі, але не менше мінімальної поїздки. Після {LONG_KM} км кілометр на {LONG_PCT}% дешевший. Час у дорозі взяли для звичайного денного руху. Ціну за 1 км поїздки рахуємо як суму поїздки, поділену на кілометри. Тарифи станом на 8 грудня 2026.</p>"""
+post('skilky-koshtuye-1-km-taksi', 'Скільки коштує 1 км таксі і чому коротка поїздка виходить дорожче',
+     f'Скільки коштує 1 км таксі: у Daxio {uah(SK)} ₴ у Стандарті і {uah(CK)} ₴ у Комфорті. Чому кілометр короткої поїздки дорожчий, таблиця і калькулятор. Станом на 8 грудня 2026.',
+     '2026-12-23', '23 грудня 2026',
+     f'Кілометр {uah(SK)} ₴, а поїздка на 5 км {s5} ₴: звідки різниця, таблиця ціни за кілометр і калькулятор.', km,
+     faq=[('Скільки коштує 1 км таксі в Daxio?', f'{uah(SK)} ₴ у класі Стандарт і {uah(CK)} ₴ у Комфорті, після {LONG_KM} км на {LONG_PCT}% дешевше. До цього додаються подача і хвилини в дорозі.'),
+          ('Скільки коштує найкоротша поїздка?', f'Мінімальна поїздка {uah(TARIFF["Стандарт"][3])} ₴ у Стандарті і {uah(TARIFF["Комфорт"][3])} ₴ у Комфорті.'),
+          ('Чи дорожчає таксі вночі?', f'Так, з 23:00 до 6:00 додається {NIGHT}%. Разом з піком не більше +43%.'),
+          ('Чи може ціна змінитися в дорозі?', 'Ні. Ціна фіксується в момент замовлення. Вона зміниться, лише якщо ви зміните маршрут, додасте зупинку або водій чекатиме довше 3 безкоштовних хвилин.')],
+     related=[('/prices/', 'Скільки коштує таксі Daxio: приклади цін'), ('/prices/peak/', 'Чому таксі дорожчає в пік і на скільки'),
+              ('/blog/taksi-v-snihopad/', 'Таксі в снігопад: чому дорожче і як доїхати без нервів')],
+     crumb='Скільки коштує 1 км таксі')
+
+# ---------- drivers: how to start (scheduled 26.12.2026) ----------
+start_rows = [['Виручка за зміну', '2000 ₴'], ['Комісія Daxio 12%', '-240 ₴'],
+              ['Податок 10% з усієї суми (з 01.01.2027, без ФОП)', '-200 ₴'],
+              ['Газ: ~100 км, 10 л на 100 км по ~60 ₴', '-600 ₴'], ['Шини, масло, гальма: ~2 ₴ за км', '-200 ₴'],
+              ['<b>Лишається вам</b>', f'<b>{left(12)} ₴</b>']]
+week_calc = f"""<div class="card dark calc" id="calc">
+<h2>Порахуйте свій тиждень</h2>
+<div class="row"><label>Змін на тиждень<input id="sh" type="number" min="1" max="7" value="5" inputmode="numeric"></label>
+<label>Виручка за зміну, ₴<input id="rev" type="number" min="100" max="20000" step="100" value="2000" inputmode="numeric"></label>
+<label>Поїздок на тиждень<input id="rides" type="number" min="1" max="400" value="60" inputmode="numeric"></label>
+<label>Газ і знос за зміну, ₴<input id="cost" type="number" min="0" max="10000" step="50" value="800" inputmode="numeric"></label></div>
+<div class="out"><div>Комісія <span id="pr"></span><b id="o1"></b></div><div>Податок 10%<b id="o2"></b></div><div>Лишається за тиждень<b id="o3"></b></div></div>
+<p class="note">Комісія Daxio на своєму авто: 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Податок 10% з усієї суми для водіїв без ФОП з 01.01.2027.</p>
+<a class="btn" href="{DRIVER_CTA[0]}">{DRIVER_CTA[1]}</a>
+</div>
+<script>(()=>{{const $=i=>document.getElementById(i),fmt=x=>Math.round(x).toLocaleString('uk-UA')+' ₴';
+const r=()=>{{const n=+$('sh').value||0,R=n*(+$('rev').value||0),k=+$('rides').value||0,p=k>=100?5:k>=50?10:12,c=R*p/100,t=R*.1;
+$('o1').textContent=fmt(c);$('pr').textContent=p+'%';$('o2').textContent=fmt(t);$('o3').textContent=fmt(R-c-t-n*(+$('cost').value||0))}};
+['sh','rev','rides','cost'].forEach(i=>$(i).addEventListener('input',r));r()}})()</script>"""
+startp = f"""<p class="lead">Є авто, вільні вечори і думка: а може, спробувати таксі?</p>
+<p>Щоб почати, потрібні вік від 23 років, посвідчення категорії B зі стажем від 2 років, паспорт або ID-картка і чинна автоцивілка. А рахувати варто не виручку, а те, що лишається: зі зміни на 2000 ₴ на своєму авто з комісією 12% після податку, газу і зносу виходить близько {left(12)} ₴.</p>
+<p class="note">Умови Daxio станом на 8 грудня 2026, податок за законом з 1 січня 2027 року.</p>
+<h2>Що потрібно, щоб почати</h2>
+<ul>
+<li>Вік від 23 років.</li>
+<li>Посвідчення водія категорії B, стаж від 2 років.</li>
+<li>Паспорт або ID-картка.</li>
+<li>Авто з 4-5 дверима, справне і охайне, з чинним полісом автоцивілки.</li>
+</ul>
+<p>Заявку подаєте в застосунку водія, перевірка зазвичай займає 1-2 робочі дні. Покроково: <a href="/drivers/start/">Як стати водієм таксі на своєму авто</a>.</p>
+<h2>Своє авто чи оренда</h2>
+<p><b>Своє авто.</b> Нічого не платите наперед, але газ і знос ваші. Комісія Daxio 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%, тоді з кожних 200 ₴ лишається до 190 ₴.</p>
+<p><b>Електромобіль Daxio в оренду.</b> Тижнева оренда від 3500 ₴, комісія з поїздок від 1%, витрат на пальне немає. Моделі й ціни на <a href="/drivers/">сторінці для водіїв</a>.</p>
+<p>Якщо авто вже є і воно економне, почніть на своєму: так ви зрозумієте, чи подобається вам ця робота, нічого не вкладаючи. Оренда має сенс, коли свого авто немає або воно їсть багато пального.</p>
+<h2>Скільки лишається зі зміни</h2>
+<p>Модель однієї зміни на своєму авто з комісією 12%:</p>
+{table(['Стаття', 'Сума'], start_rows)}
+<p>Найбільше забирає не комісія і не податок, а газ: щоб наїздити 2000 ₴, проїжджаєте близько 100 км разом з дорогою до пасажирів. З комісією 5% лишилось би {left(5)} ₴. Повний розрахунок: <a href="/drivers/earnings/">Скільки лишається водію з 2000 ₴ за зміну</a>.</p>
+{cta('Почніть з Daxio', 'Своє авто: комісія 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Графік обираєте самі.', DRIVER_CTA, ('/drivers/start/', 'Вимоги і кроки'))}
+{week_calc}
+<h2>Чи потрібен ФОП</h2>
+<p>Для старту ні. З 1 січня 2027 року сервіс сам утримує 10% з усієї суми поїздок у водіїв без ФОП, і декларацію подавати не треба. ФОП стає вигіднішим приблизно з {g(BREAK)} ₴ виручки на місяць: <a href="/blog/fop-chy-10-vidsotkiv-2027/">ФОП чи 10% з 2027 року</a>.</p>
+<h2>Перший тиждень: 5 порад</h2>
+<ul>
+<li>Записуйте пробіг і витрати на газ кожної зміни. Без цього не зрозуміти, скільки ви насправді заробили.</li>
+<li>Рахуйте, скільки лишається за годину, а не виручку за день.</li>
+<li>Почніть з коротких змін у години, коли таксі шукають найбільше: ранок і вечір буднів.</li>
+<li>Чистий салон і зарядка для телефону пасажира: дрібниці, які помічають.</li>
+<li>Стежте за кількістю поїздок на тиждень: від 50 поїздок комісія Daxio 10%, від 100 поїздок 5%.</li>
+</ul>
+{cta('Готові спробувати?', 'Залиште заявку на сторінці для водіїв. Перевірка зазвичай 1-2 робочі дні.', DRIVER_CTA, ('/drivers/earnings/', 'Розрахунок зміни'))}
+{share('Знаєте когось, хто думає піти в таксі? Надішліть йому цю сторінку.')}
+<h2>Як ми рахували</h2>
+<p class="note">Модель зміни: виручка 2000 ₴, пробіг ~100 км разом з дорогою до пасажирів, газ 10 л на 100 км по ~60 ₴, знос ~2 ₴ за км, комісія Daxio 12%, податок 10% з усієї суми за законом 4903-IX з 01.01.2027. Ваші цифри можуть відрізнятися: підставте свої в калькулятор. Джерело: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 ПКУ</a>.</p>"""
+post('yak-pochaty-pratsyuvaty-v-taksi', 'Як почати працювати в таксі: документи, авто і скільки лишиться за тиждень',
+     f'Як почати працювати в таксі: вік від 23 років, категорія B і стаж від 2 років, автоцивілка. Своє авто чи оренда, скільки лишається зі зміни на 2000 ₴ (~{left(12)} ₴), калькулятор тижня.',
+     '2026-12-26', '26 грудня 2026',
+     f'Що потрібно для старту, своє авто чи оренда, скільки лишається зі зміни і калькулятор вашого тижня.', startp,
+     faq=[('Чи потрібен ФОП, щоб почати працювати в таксі?', f'Ні. З 1 січня 2027 року сервіс утримує 10% з усієї суми поїздок у водіїв без ФОП. ФОП вигідніший приблизно з {g(BREAK)} ₴ виручки на місяць.'),
+          ('Скільки триває перевірка водія?', 'Зазвичай 1-2 робочі дні. Статус видно в застосунку водія, а якщо заявку відхилено, ви побачите причину і зможете подати її знову.'),
+          ('Чи можна працювати в таксі без свого авто?', 'Так, можна орендувати електромобіль Daxio: тижнева оренда від 3500 ₴, комісія з поїздок від 1%, витрат на пальне немає.'),
+          ('Скільки можна заробити за зміну?', f'Зі зміни на 2000 ₴ на своєму авто після комісії 12%, податку, газу і зносу лишається близько {left(12)} ₴. Від 100 поїздок на тиждень, з комісією 5%, близько {left(5)} ₴.')],
+     related=[('/drivers/start/', 'Як стати водієм таксі на своєму авто'), ('/drivers/earnings/', 'Скільки лишається водію з 2000 ₴ за зміну'),
+              ('/blog/fop-chy-10-vidsotkiv-2027/', 'ФОП чи 10% з 2027 року'), ('/drivers/tax-2027/', 'Податок для водіїв таксі з 2027 року')],
+     crumb='Як почати працювати в таксі')
+
+# ---------- render published posts (date_iso <= today), oldest first for prev/next ----------
+pub = sorted((p for p in POSTS if p['date_iso'] <= TODAY), key=lambda p: p['date_iso'])
+for i in range(len(pub)):
+    render(i, pub)
 
 # ---------- /blog/ index (newest first) ----------
-items = ''.join(f'<li><a href="/blog/{s}/"><b>{t}</b></a><br><span class="label">{d}</span> {sm}</li>'
-                for s, t, _, d, sm in sorted(POSTS, key=lambda p: p[2], reverse=True))
+items = ''.join(f'<li><a href="/blog/{p["slug"]}/"><b>{p["title"]}</b></a><br><span class="label">{p["date_uk"]}</span> {p["summary"]}</li>'
+                for p in reversed(pub))
 page('blog/', 'Блог Daxio: корисне для пасажирів і водіїв таксі · Daxio', 'Блог Daxio',
-     'Корисні статті про таксі: як рахується ціна, як доїхати швидше і дешевше, податки і заробіток водія. З калькуляторами, джерелами і датами.',
-     f'<section><div class="wrap legal">\n<h1>Блог Daxio</h1>\n<p class="lead">Про таксі по-людськи: з цифрами, джерелами і калькуляторами, де можна порахувати своє.</p>\n'
+     'Корисні статті про таксі: як рахується ціна, скільки коштує кілометр, як почати працювати водієм, податки і заробіток. З калькуляторами, джерелами і датами.',
+     f'<section><div class="wrap legal">\n<nav class="crumbs" aria-label="breadcrumb"><a href="/">Головна</a> › Блог</nav>\n<h1>Блог Daxio</h1>\n<p class="lead">Про таксі по-людськи: з цифрами, джерелами і калькуляторами, де можна порахувати своє.</p>\n'
      f'<ul>{items}</ul>\n{cta("Daxio скоро у вашому телефоні", "Ціна до замовлення, пік не більше +" + str(PEAK) + "%.", APP_CTA, DRIVER_CTA[:2])}\n</div></section>')
 
 # ---------- header + footer link on every UK page ----------
@@ -177,4 +374,4 @@ for p in ROOT.glob('**/index.html'):
     if FOOT_NEW not in t:
         t = t.replace(FOOT_OLD, FOOT_NEW)
     p.write_text(t, encoding='utf-8')
-print('blog ok:', len(POSTS), 'posts')
+print('blog ok:', len(pub), 'published of', len(POSTS), [p['slug'] for p in POSTS if p not in pub], 'scheduled')
