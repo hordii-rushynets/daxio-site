@@ -7,8 +7,13 @@
   };
   const all = s => [...document.querySelectorAll(s)];
 
-  // car drives in and switches the headlights on
-  seen(all('.night'), { threshold: .45 }, el => el.classList.add('go'));
+  // drawings play once when they come into view, and again when the mouse enters their block
+  seen(all('.night, .sc, .ic, .car .pic'), { threshold: .45 }, el => el.classList.add('go'));
+  all('.card, .promo, .night').forEach(el => el.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse') return;
+    const list = el.getAnimations({ subtree: true }).filter(a => a.animationName);
+    if (list.every(a => a.playState === 'finished')) list.forEach(a => { a.currentTime = 0; a.play(); });
+  }));
 
   // cards below the fold rise in, neighbours one after another
   const below = all('main .card, main .promo, main .q, main .tbl-wrap').filter(el => el.getBoundingClientRect().top > innerHeight && !el.parentElement.closest('.card'));
@@ -33,13 +38,13 @@
     requestAnimationFrame(tick);
   });
 
-  // guides and blog: a small car rides the header line as you read
+  // guides and blog: a location dot moves along the header line as you read
   const head = document.querySelector('.site-h');
   if (head && document.querySelector('.legal .night')) {
     const bar = document.createElement('div');
     bar.className = 'road-p';
     bar.setAttribute('aria-hidden', 'true');
-    bar.innerHTML = '<i></i><img src="/static/website/ev-s.webp" alt="" width="48" height="18">';
+    bar.innerHTML = '<i></i><b></b>';
     head.append(bar);
     let busy = false;
     const move = () => { busy = false; bar.style.setProperty('--p', Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)).toFixed(4)); };

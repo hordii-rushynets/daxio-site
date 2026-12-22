@@ -1,5 +1,6 @@
 """Stage 0 SEO patch for daxio-site (static export). Run from repo root. Idempotent."""
 import hashlib, json, pathlib, re, subprocess, datetime
+from scenes import art
 
 ROOT = pathlib.Path('.')
 BASE = 'https://daxio.taxi/'
@@ -83,6 +84,7 @@ for p in pages:
         h = h.replace('<meta property="og:locale"', tags + '\n<meta property="og:locale"', 1)
     if k in NOINDEX and 'name="robots"' not in h:
         h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">', 1)
+    h = re.sub(r'<svg class="art[^"]*" data-a="([\w-]+)".*?</svg>', lambda x: art(x[1]), h, flags=re.S)
     if 'motion.js' not in h:
         h = h.replace('</head>', '<script src="/static/website/motion.js" defer></script>\n</head>', 1)
     if not k.endswith('faq'):  # build_fact_pages finds its FAQ entries by exact text
