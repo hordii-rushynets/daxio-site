@@ -90,6 +90,10 @@ for p in pages:
     for a in ('site.css', 'motion.js'):  # content hash: returning visitors never mix new HTML with cached old styles
         v = hashlib.md5((ROOT / 'static/website' / a).read_bytes()).hexdigest()[:8]
         h = re.sub(rf'/static/website/{re.escape(a)}(\?v=\w+)?"', f'/static/website/{a}?v={v}"', h)
+    cyr = '<link rel="preload" href="/static/fonts/unbounded-900-cyrillic.woff2" as="font" type="font/woff2" crossorigin>'
+    lat = cyr.replace('cyrillic', 'latin')
+    if lat not in h:  # English headings need only the latin file
+        h = h.replace(cyr, lat if en else cyr + '\n' + lat, 1)
     h = fix_dashes(h)
     if MARKETING.match(k):
         h = fix_text_quotes(h)
