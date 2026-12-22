@@ -1,5 +1,5 @@
 """Stage 0 SEO patch for daxio-site (static export). Run from repo root. Idempotent."""
-import json, pathlib, re, subprocess, datetime
+import hashlib, json, pathlib, re, subprocess, datetime
 
 ROOT = pathlib.Path('.')
 BASE = 'https://daxio.taxi/'
@@ -87,6 +87,9 @@ for p in pages:
         h = h.replace('</head>', '<script src="/static/website/motion.js" defer></script>\n</head>', 1)
     if not k.endswith('faq'):  # build_fact_pages finds its FAQ entries by exact text
         h = re.sub(r'(\d) (₴|грн\b|UAH\b)', '\\1\u00a0\\2', h)  # a price never breaks across lines
+    for a in ('site.css', 'motion.js'):  # content hash: returning visitors never mix new HTML with cached old styles
+        v = hashlib.md5((ROOT / 'static/website' / a).read_bytes()).hexdigest()[:8]
+        h = re.sub(rf'/static/website/{re.escape(a)}(\?v=\w+)?"', f'/static/website/{a}?v={v}"', h)
     h = fix_dashes(h)
     if MARKETING.match(k):
         h = fix_text_quotes(h)
