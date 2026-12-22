@@ -83,6 +83,10 @@ for p in pages:
         h = h.replace('<meta property="og:locale"', tags + '\n<meta property="og:locale"', 1)
     if k in NOINDEX and 'name="robots"' not in h:
         h = h.replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="robots" content="noindex">', 1)
+    if 'motion.js' not in h:
+        h = h.replace('</head>', '<script src="/static/website/motion.js" defer></script>\n</head>', 1)
+    if not k.endswith('faq'):  # build_fact_pages finds its FAQ entries by exact text
+        h = re.sub(r'(\d) (₴|грн\b|UAH\b)', '\\1\u00a0\\2', h)  # a price never breaks across lines
     h = fix_dashes(h)
     if MARKETING.match(k):
         h = fix_text_quotes(h)

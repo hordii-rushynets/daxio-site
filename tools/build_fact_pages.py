@@ -30,8 +30,37 @@ SHELL = (ROOT / 'terms/index.html').read_text(encoding='utf-8')
 EN_SHELL = (ROOT / 'en/terms/index.html').read_text(encoding='utf-8')
 
 
+def night(text):
+    """Street scene: a car drives in and its headlights light the text (static/website/motion.js, site.css)."""
+    return (f'<div class="night"><p>{text}</p><div class="ev" aria-hidden="true">'
+            '<img src="/static/website/ev.webp" alt="" width="960" height="352" loading="lazy" decoding="async">'
+            '<i class="w"></i><i class="w"></i><i class="stop"></i><i class="beam"></i><i class="lamp"></i></div></div>')
+
+
+# page -> line in the headlights; blog pages without an own line get the rider one
+STREET = {
+    'prices/': f"5 км Стандартом: {fare('Стандарт', 5, 14)} ₴",
+    'prices/peak/': f'Пік: не більше +{PEAK}%',
+    'drivers/earnings/': 'До 190 ₴ з кожних 200 ₴ ваші',
+    'drivers/tax-2027/': 'Податок 2027: 10% з усієї суми',
+    'drivers/start/': '5 кроків до першої поїздки',
+    'blog/fop-chy-10-vidsotkiv-2027/': 'До 190 ₴ з кожних 200 ₴ ваші',
+    'blog/yak-pochaty-pratsyuvaty-v-taksi/': 'До 190 ₴ з кожних 200 ₴ ваші',
+    'en/prices/': f"5 km in Standard: {fare('Стандарт', 5, 14)} UAH",
+    'en/drivers/earnings/': 'Up to 190 of every 200 UAH is yours',
+}
+
+
+def street(path, body):
+    """Fact pages: scene before the first h2. Blog: right before the last call to action."""
+    text = STREET.get(path) or ('Ціну видно до замовлення' if path.startswith('blog/') else '')
+    at = body.rfind('<div class="card dark cta">') if path.startswith('blog/') else body.find('<h2')
+    return body[:at] + night(text) + '\n' + body[at:] if text and at > 0 else body
+
+
 def page(path, title, og_title, desc, body, alt=None):
     """alt = path of the other-language version (uk <-> en), adds hreflang and the UK/EN switch."""
+    body = street(path, body)
     en = path.startswith('en/')
     url = f'https://daxio.taxi/{path}'
     h = EN_SHELL if en else SHELL
