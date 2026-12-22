@@ -77,8 +77,12 @@ for p in pages:
     desc = re.search(r'<meta name="description" content="([^"]*)">', h).group(1)
     h = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{desc}">', h)
     h = re.sub(r'(<meta property="og:title" content="[^"]*?) — ', r'\1 · ', h)
+    img = BASE + ('static/og/daxio-en.png' if en else 'static/og/daxio-uk.png')
+    if promo := re.fullmatch(r'(?:en/)?promos/(\d+)', k):  # own picture from og_promos.py; the hash makes messengers fetch a new one
+        f = f'static/og/promo-{promo[1]}-{"en" if en else "uk"}.png'
+        img = f'{BASE}{f}?v={hashlib.md5((ROOT / f).read_bytes()).hexdigest()[:8]}'
+        h = re.sub(r'<meta property="og:image(:\w+)?" content="[^"]*">(<meta name="twitter:card"[^>]*>)?\n?', '', h)
     if 'og:image' not in h:
-        img = BASE + ('static/og/daxio-en.png' if en else 'static/og/daxio-uk.png')
         tags = (f'<meta property="og:image" content="{img}"><meta property="og:image:width" content="1200">'
                 f'<meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">')
         h = h.replace('<meta property="og:locale"', tags + '\n<meta property="og:locale"', 1)
