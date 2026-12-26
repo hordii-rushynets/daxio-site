@@ -43,10 +43,10 @@ def _plain(x):
     return re.sub(r'<[^>]+>', '', x)
 
 
-def post(slug, title, desc, date_iso, date_uk, summary, body, faq=(), related=(), crumb=None):
+def post(slug, title, desc, date_iso, date_uk, summary, body, faq=(), related=(), crumb=None, updated=None):
     """Register a post. It is rendered at the end (needs prev/next) and only once date_iso <= today."""
     POSTS.append(dict(slug=slug, title=title, desc=desc, date_iso=date_iso, date_uk=date_uk, summary=summary,
-                      body=body, faq=faq, related=related, crumb=crumb or title))
+                      body=body, faq=faq, related=related, crumb=crumb or title, updated=updated))
 
 
 def render(i, pub):
@@ -66,7 +66,7 @@ def render(i, pub):
                 '</ol></nav>') if len(toc) >= 3 else ''
     faq_html = ''
     lds = [{'@context': 'https://schema.org', '@type': 'BlogPosting', 'headline': title, 'description': p['desc'],
-            'datePublished': p['date_iso'], 'dateModified': p['date_iso'], 'inLanguage': 'uk', 'mainEntityOfPage': url,
+            'datePublished': p['date_iso'], 'dateModified': (p['updated'] or (p['date_iso'],))[0], 'inLanguage': 'uk', 'mainEntityOfPage': url,
             'image': 'https://daxio.taxi/static/og/daxio-uk.png',
             'author': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'},
             'publisher': {'@type': 'Organization', 'name': 'Daxio', 'url': 'https://daxio.taxi/'}},
@@ -88,9 +88,10 @@ def render(i, pub):
     nav.append('<a class="btn ghost" href="/blog/">Усі статті</a>')
     if i + 1 < len(pub):
         nav.append(f'<a class="btn ghost" href="/blog/{pub[i + 1]["slug"]}/" rel="next">{pub[i + 1]["crumb"]} →</a>')
+    upd = f' · оновлено <time datetime="{p["updated"][0]}">{p["updated"][1]}</time>' if p['updated'] else ''
     html = (f'<section><div class="wrap legal">\n<nav class="crumbs" aria-label="breadcrumb"><a href="/">Головна</a> › '
             f'<a href="/blog/">Блог</a> › {p["crumb"]}</nav>\n<h1>{title}</h1>\n'
-            f'<p class="note">Daxio · <time datetime="{p["date_iso"]}">{p["date_uk"]}</time></p>\n'
+            f'<p class="note">Daxio · <time datetime="{p["date_iso"]}">{p["date_uk"]}</time>{upd}</p>\n'
             f'{toc_html}\n{body}\n{faq_html}\n{rel_html}\n<p class="pnav">{" ".join(nav)}</p>\n</div></section>\n' +
             ''.join(f'<script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>\n' for ld in lds) + SHARE_JS)
     page(f'blog/{slug}/', f'{title} · Daxio', title, p['desc'], html)
@@ -156,7 +157,7 @@ post('taksi-v-snihopad', 'Таксі в снігопад: чому дорожч�
      crumb='Таксі в снігопад')
 
 # ---------- drivers: FOP or 10% ----------
-MIN_WAGE, ESV = 9546, 2100.12  # draft budget 2027 (bill 16000), not adopted as of 09.12.2026
+MIN_WAGE, ESV = 9546, 2100.12  # State Budget 2027, law 5119-IX of 10.12.2026, published 24.12.2026
 def no_fop(r): return r * 10 / 100
 def fop3(r): return r * 6 / 100 + ESV  # 5% single tax + 1% military levy + ESV
 def g(x): return f'{x:,.0f}'.replace(',', ' ')
@@ -170,7 +171,7 @@ tax_calc = f'''<div class="card dark calc" id="calc">
 <label>Виручка за зміну, ₴<input id="rev" type="number" min="100" max="20000" step="100" value="2000" inputmode="numeric"></label></div>
 <div class="out"><div>Без ФОП<b id="o1"></b></div><div>ФОП 3 група<b id="o2"></b></div></div>
 <p class="verdict" id="v"></p>
-<p class="note">Податок на місяць. ФОП: 5% + 1% + ЄСВ {g(ESV)} ₴ (проєкт бюджету-2027). Без ФОП: 10%.</p>
+<p class="note">Податок на місяць. ФОП: 5% + 1% + ЄСВ {g(ESV)} ₴. Без ФОП: 10%.</p>
 <a class="btn" href="{DRIVER_CTA[0]}">{DRIVER_CTA[1]}</a>
 </div>
 <script>(()=>{{const E={ESV},$=i=>document.getElementById(i),fmt=x=>Math.round(x).toLocaleString('uk-UA')+' ₴';
@@ -180,10 +181,10 @@ $('v').textContent='Виручка '+fmt(R)+' на місяць: '+(a<=b?'без
 ['sh','rev'].forEach(i=>$(i).addEventListener('input',r));r()}})()</script>'''
 fop = f'''<p class="lead">З 1 січня сервіси таксі самі забиратимуть податок з кожної поїздки. І в чатах водіїв зараз одне питання: відкривати ФОП чи ні?</p>
 <p>Коротка відповідь: якщо ви виїжджаєте 22 зміни на місяць по 2000 ₴, ФОП не потрібен. Без ФОП податок {g(no_fop(44000))} ₴ на місяць, з ФОП {g(fop3(44000))} ₴. ФОП починає вигравати лише з виручки близько {g(BREAK)} ₴ на місяць.</p>
-<p class="note">Станом на 9 грудня 2026. Мінімальна зарплата і ЄСВ на 2027 рік поки з проєкту бюджету: перерахуємо, щойно його ухвалять. Це пояснення, а не податкова консультація.</p>
+<p class="note">Станом на 26 грудня 2026. Мінімальна зарплата і ЄСВ за ухваленим Держбюджетом-2027: закон опубліковано 24 грудня. Це пояснення, а не податкова консультація.</p>
 <h2>Чому так виходить</h2>
 <p>Без ФОП ви платите 10%, і все. Немає виручки, немає податку.</p>
-<p>ФОП 3 групи платить менший відсоток, 5% єдиного податку і 1% військового збору. Але ще щомісяця ЄСВ: за проєктом бюджету {g(ESV)} ₴, навіть якщо ви цілий місяць не виїжджали. Ця фіксована сума й з'їдає всю економію, поки виручка невелика.</p>
+<p>ФОП 3 групи платить менший відсоток, 5% єдиного податку і 1% військового збору. Але ще щомісяця ЄСВ: у 2027 році {g(ESV)} ₴, навіть якщо ви цілий місяць не виїжджали. Ця фіксована сума й з'їдає всю економію, поки виручка невелика.</p>
 {table(['Виручка за місяць', 'Без ФОП (10%)', 'ФОП 3 група', 'Дешевше'], fop_rows)}
 {tax_calc}
 <h2>Що варто знати про 10% без ФОП</h2>
@@ -203,9 +204,9 @@ fop = f'''<p class="lead">З 1 січня сервіси таксі самі з�
 {cta('У Daxio до 190 ₴ з кожних 200 ₴ лишається вам', 'Своє авто: комісія 12%, від 50 поїздок на тиждень 10%, від 100 поїздок 5%. Податок для всіх однаковий, різниця тільки тут.', DRIVER_CTA, ('/drivers/earnings/', 'Розрахунок зміни'))}
 {share('Знаєте колегу, який досі вирішує, чи відкривати ФОП? Надішліть йому цю сторінку.')}
 <h2>Як ми рахували</h2>
-<p class="note">Для обох варіантів податок рахуємо з тієї ж суми, яку заплатили пасажири. ФОП: 5% + 1% від виручки + ЄСВ {g(ESV)} ₴ на місяць (22% від мінімалки {g(MIN_WAGE)} ₴ за проєктом бюджету). Без ФОП: 10% від виручки. Джерела: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 і п. 292.17 ПКУ</a> · <a href="https://news.dtkt.ua/labor/compensation/112083-minimalna-zarplata-prozitkovii-minimum-jesv-vz-i-limiti-dlia-fop-analiz-projektu-derzbiudzetu-2027">Дебет-Кредит: проєкт Держбюджету-2027</a> · <a href="https://www.rada.gov.ua/news/news_kom/277309.html">Верховна Рада, 08.12.2026</a> · <a href="https://forbes.ua/innovations/borotba-za-vodiiv-u-kievi-tarifi-na-taksi-uklon-zrosli-na-14-seredniy-chek-bolt-na-3-5-shcho-shtovkhae-tsinu-vgoru-01102025-33032">Forbes Україна, 01.10.2025 (комісії до 25%)</a></p>'''
+<p class="note">Для обох варіантів податок рахуємо з тієї ж суми, яку заплатили пасажири. ФОП: 5% + 1% від виручки + ЄСВ {g(ESV)} ₴ на місяць (22% від мінімалки {g(MIN_WAGE)} ₴ з 1 січня 2027 року). Без ФОП: 10% від виручки. Джерела: <a href="https://zakon.rada.gov.ua/laws/show/4903-20">Закон 4903-IX, ст. 178-1 і п. 292.17 ПКУ</a> · <a href="https://zakon.rada.gov.ua/laws/show/5119-20">Закон 5119-IX про Держбюджет-2027</a> · <a href="https://7eminar.ua/news/21396-golovni-pokazniki-dlya-buxgaltera-2026-2027-mzp-prozitkovii-minimum-jesv">7eminar: показники на 2027 рік</a> · <a href="https://forbes.ua/innovations/borotba-za-vodiiv-u-kievi-tarifi-na-taksi-uklon-zrosli-na-14-seredniy-chek-bolt-na-3-5-shcho-shtovkhae-tsinu-vgoru-01102025-33032">Forbes Україна, 01.10.2025 (комісії до 25%)</a></p>'''
 post('fop-chy-10-vidsotkiv-2027', 'ФОП чи 10% з 2027 року: що вигідніше водію таксі',
-     f'Податок водія таксі з 2027 року: без ФОП 10% з усієї суми, ФОП 3 групи 5% + 1% + ЄСВ. ФОП вигідніший лише від ~{g(BREAK)} ₴ виручки на місяць. Калькулятор. Станом на 9 грудня 2026.',
+     f'Податок водія таксі з 2027 року: без ФОП 10% з усієї суми, ФОП 3 групи 5% + 1% + ЄСВ. ФОП вигідніший лише від ~{g(BREAK)} ₴ виручки на місяць. Калькулятор. Станом на 26 грудня 2026.',
      '2026-12-09', '9 грудня 2026',
      f'Коротка відповідь, таблиця і калькулятор: з якої виручки ФОП стає вигіднішим (~{g(BREAK)} ₴ на місяць).', fop,
      faq=[('З якої виручки ФОП вигідніший за 10%?', f'Приблизно з {g(BREAK)} ₴ виручки на місяць. Нижче цієї суми без ФОП платити менше, бо ФОП щомісяця сплачує ЄСВ навіть без поїздок.'),
@@ -213,7 +214,7 @@ post('fop-chy-10-vidsotkiv-2027', 'ФОП чи 10% з 2027 року: що виг
           ('З якої суми рахують 10%?', 'З усієї суми, яку заплатив пасажир, разом з комісією сервісу, а не з того, що дійшло водію.')],
      related=[('/drivers/tax-2027/', 'Податок для водіїв таксі з 2027 року'), ('/drivers/earnings/', 'Скільки лишається водію з 2000 ₴ за зміну'),
               ('/blog/yak-pochaty-pratsyuvaty-v-taksi/', 'Як почати працювати в таксі')],
-     crumb='ФОП чи 10% з 2027 року')
+     crumb='ФОП чи 10% з 2027 року', updated=('2026-12-26', '26 грудня 2026'))
 
 
 # ---------- passengers: price of 1 km (scheduled 23.12.2026) ----------
